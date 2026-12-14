@@ -1,0 +1,278 @@
+/* 801 hello app: hand-written styles. No framework, no build step.
+
+   Themes: the light values are the default. The dark values appear twice on purpose:
+   once for readers whose OS prefers dark (unless they chose Light), and once for
+   readers who chose Dark with the header toggle. CSS cannot share one block here. */
+
+:root {
+  color-scheme: light;
+  --ink: #1d2433;
+  --muted: #5b6478;
+  --line: #dfe3ec;
+  --paper: #f5f6fa;
+  --card: #ffffff;
+  --accent: #405bff;
+  --accent-ink: #ffffff;
+  --header: #171c2b;
+  --header-ink: #ffffff;
+  --header-muted: #c9d1ea;
+  --code-bg: #f0f2f8;
+  --add-bg: #dff3e4;
+  --del-bg: #fbe3e3;
+  --warn-on-dark: #f0b429;
+  --radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #e6e9f5;
+    --muted: #9aa3bd;
+    --line: #2b3248;
+    --paper: #0e1220;
+    --card: #161b2c;
+    --accent: #8798ff;
+    --accent-ink: #0e1220;
+    --header: #0a0d18;
+    --header-muted: #aab3d1;
+    --code-bg: #0b0f1a;
+    --add-bg: #11301f;
+    --del-bg: #3a1820;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6e9f5;
+  --muted: #9aa3bd;
+  --line: #2b3248;
+  --paper: #0e1220;
+  --card: #161b2c;
+  --accent: #8798ff;
+  --accent-ink: #0e1220;
+  --header: #0a0d18;
+  --header-muted: #aab3d1;
+  --code-bg: #0b0f1a;
+  --add-bg: #11301f;
+  --del-bg: #3a1820;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  /* Header, page, footer: the footer sits at the bottom of a short page too. */
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* Header bar: the lab name on the left, navigation after it, theme toggle at the right. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.9rem 1.5rem;
+  background: var(--header);
+  color: var(--header-ink);
+}
+.top .brand { font-weight: 600; letter-spacing: 0.01em; }
+/* The app's name, written like the 10 and 20 series: 801-hello-app[python]. */
+.top .app-banner { font: 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--header-muted); }
+.top nav a { color: var(--header-muted); text-decoration: none; margin-right: 1rem; }
+.top nav a:hover { color: var(--header-ink); }
+.top .theme { margin-left: auto; display: flex; gap: 0.25rem; }
+.top .theme button {
+  background: transparent;
+  color: var(--header-muted);
+  border: 1px solid #3a4160;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8rem;
+}
+.top .theme button[aria-pressed="true"] { background: #2b3350; color: var(--header-ink); }
+
+/* Two columns: the page, then the drawer. Stacks on narrow screens. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--drawer-width, minmax(16rem, 24rem));
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 68rem;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+@media (max-width: 52rem) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+main, .drawer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+main { padding: 2rem; }
+h1 { margin-top: 0; font-size: 1.6rem; }
+
+/* Forms */
+form label { display: block; margin: 0.6rem 0; }
+input:not([type="radio"]):not([type="checkbox"]) {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  width: 100%;
+  max-width: 20rem;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; padding: 0.75rem 1rem; }
+legend { padding: 0 0.4rem; color: var(--muted); }
+button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 8px;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.08); }
+
+/* Drawer: underline tabs above one panel at a time. */
+.drawer { align-self: start; position: relative; padding: 1rem 1.25rem 1.25rem; }
+
+/* Splitter on the drawer's left edge. The invisible 12px strip is the drag target. */
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  bottom: 1rem;
+  left: 5px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.grip:hover::after,
+.grip:focus-visible::after,
+body.resizing .grip::after { background: var(--accent); }
+.grip:focus-visible { outline: none; }
+body.resizing, body.resizing * { cursor: col-resize; user-select: none; }
+@media (max-width: 52rem) {
+  .grip { display: none; }
+}
+.tabs { display: flex; gap: 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.tabs button {
+  background: none;
+  color: var(--muted);
+  padding: 0.5rem 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.drawer p { margin: 0 0 0.75rem; font-size: 0.95rem; }
+.drawer ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.drawer li { margin-bottom: 0.6rem; font-size: 0.95rem; }
+.drawer a { color: var(--accent); }
+.drawer code { font-size: 0.85em; }
+
+/* Code tab: one block per commit, each a short diff. */
+.delta h3 { margin: 1rem 0 0.15rem; font-size: 0.95rem; }
+.delta .meta { margin: 0 0 0.4rem; color: var(--muted); font-size: 0.8rem; }
+.badge {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.72rem;
+}
+.diff {
+  margin: 0;
+  background: var(--code-bg);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 24rem;
+  font: 0.76rem/1.45 ui-monospace, Menlo, Consolas, monospace;
+}
+.diff .line {
+  display: block;
+  min-height: 1.45em;
+  padding: 0 0.7rem;
+  white-space: pre-wrap;      /* keep the indent, but wrap long lines at the drawer edge */
+  overflow-wrap: anywhere;
+}
+.diff .add { background: var(--add-bg); }
+.diff .del { background: var(--del-bg); }
+.diff .hunk { color: var(--muted); }
+
+/* Footer: which commit is running, and whether the checkout has moved on (see gitinfo.py).
+   It sticks to the bottom of the window, because the drawer makes the page long. */
+footer.version {
+  position: sticky;
+  bottom: 0;
+  padding: 0.5rem 1.5rem;
+  background: var(--header);
+  color: var(--header-muted);
+  font-size: 0.8rem;
+}
+footer.version code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--header-ink); }
+footer.version .subject { font-style: italic; }
+footer.version .stale { display: block; margin-top: 0.2rem; color: var(--warn-on-dark); font-weight: 600; }
+
+/* Status pulses: when something changes, its pill grows, goes bold, and fades back over a
+   couple of seconds. Green means up (on, success), red means down (off, failure), and amber
+   means a change with no good or bad in it. cue.js plays the matching sound. */
+.pulse-up, .pulse-down, .pulse-flat {
+  display: inline-block;
+  transform-origin: center;
+  border-radius: 999px;
+  animation-duration: 2.4s;
+  animation-timing-function: ease-out;
+}
+.pulse-up { animation-name: pulse-up; }
+.pulse-down { animation-name: pulse-down; }
+.pulse-flat { animation-name: pulse-flat; }
+@keyframes pulse-up {
+  0%, 45% { color: #14301c; background-color: #a5d6a7; box-shadow: 0 0 0 0.3rem #a5d6a7; font-weight: 750; transform: scale(var(--pulse-scale, 1.35)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.3rem transparent; transform: scale(1); }
+}
+@keyframes pulse-down {
+  0%, 45% { color: #4a1515; background-color: #ef9a9a; box-shadow: 0 0 0 0.3rem #ef9a9a; font-weight: 750; transform: scale(var(--pulse-scale, 1.35)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.3rem transparent; transform: scale(1); }
+}
+@keyframes pulse-flat {
+  0%, 45% { color: #3b2f00; background-color: #ffe08a; box-shadow: 0 0 0 0.3rem #ffe08a; font-weight: 750; transform: scale(var(--pulse-scale, 1.35)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.3rem transparent; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-up, .pulse-down, .pulse-flat { animation: none; transform: none; font-weight: 750; }
+  .pulse-up { color: #14301c; background-color: #a5d6a7; }
+  .pulse-down { color: #4a1515; background-color: #ef9a9a; }
+  .pulse-flat { color: #3b2f00; background-color: #ffe08a; }
+}
+/* A whole line of text pulses gently: scaled 1.35 times, it would cover its neighbors. */
+.pulse-up.big, .pulse-down.big, .pulse-flat.big { --pulse-scale: 1.08; transform-origin: left center; border-radius: 6px; }
+/* A link that just left the header stays as a faded ghost while its pulse plays. */
+.top nav a.ghost { text-decoration: line-through; pointer-events: none; }
+
+/* Volume control on the About tab. */
+.volume { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.2rem 0.55rem; margin: 0 0 0.85rem; }
+.volume .mute { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.volume input[type="range"] { grid-column: 1; width: 100%; margin: 0; accent-color: var(--accent); }
+.volume output { grid-column: 2; min-width: 2.5rem; text-align: right; font-size: 0.8rem; color: var(--muted); }
