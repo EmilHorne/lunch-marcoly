@@ -44,6 +44,11 @@ CONTENT_TYPES = {
 }
 DEMO_USER, DEMO_PASSWORD = "demo", "demo"
 SESSIONS: dict[str, str] = {}  # session token -> username, kept in memory only
+# Failed logins per username, kept in memory only. LOGIN_LIMIT failures inside the window lock
+# that username out until the oldest one ages past it. A correct password clears the count.
+LOGIN_LIMIT = 5
+LOGIN_WINDOW_SECONDS = 15 * 60
+FAILED_LOGINS: dict[str, list[float]] = {}
 
 
 def page(title: str, body: str, user: str | None = None) -> bytes:
@@ -84,6 +89,18 @@ LOGIN_FORM = """
 """
 
 
+def login_retry_after(user: str, now: float) -> int:
+    """Seconds until this username may try to log in again, or 0 when it may try now."""
+    recent = [t for t in FAILED_LOGINS.get(user, []) if now - t < LOGIN_WINDOW_SECONDS]
+    if recent:
+        FAILED_LOGINS[user] = recent
+    else:
+        FAILED_LOGINS.pop(user, None)
+    if len(recent) < LOGIN_LIMIT:
+        return 0
+    return int(LOGIN_WINDOW_SECONDS - (now - recent[0])) + 1
+
+
 class Handler(BaseHTTPRequestHandler):
     def current_user(self) -> str | None:
         """Return the username for this request's session cookie, if any."""
@@ -101,10 +118,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         super().log_message(format, *args)
 
-    def send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+    def send_bytes(self, status: int, content_type: str, body: bytes, headers: dict[str, str] | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -160,11 +179,20 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/login":
             form = self.read_form()
-            if form.get("user") == DEMO_USER and form.get("password") == DEMO_PASSWORD:
+            user, now = form.get("user", ""), time.time()
+            retry_after = login_retry_after(user, now)
+            if retry_after:
+                minutes = -(-retry_after // 60)  # round up
+                wait = f"{minutes} minute{'s' if minutes != 1 else ''}"
+                body = page("Log in", f"<p>Too many failed attempts. Try again in {wait}.</p>" + LOGIN_FORM)
+                self.send_bytes(429, "text/html; charset=utf-8", body, {"Retry-After": str(retry_after)})
+            elif user == DEMO_USER and form.get("password") == DEMO_PASSWORD:
+                FAILED_LOGINS.pop(user, None)
                 token = secrets.token_urlsafe(16)
                 SESSIONS[token] = DEMO_USER
                 self.redirect("/hello", f"session={token}; HttpOnly; SameSite=Lax; Path=/")
             else:
+                FAILED_LOGINS.setdefault(user, []).append(now)
                 self.send_page(401, page("Log in", "<p>Wrong user or password.</p>" + LOGIN_FORM))
         else:
             self.send_page(404, page("Not found", "<h1>Not found</h1>"))
