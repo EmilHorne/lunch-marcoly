@@ -108,6 +108,43 @@ class SmokeTest(unittest.TestCase):
         )
         self.assertEqual(response.status, 401)
 
+    def test_repeated_failed_logins_are_rate_limited(self):
+        """LOGIN_LIMIT failures inside the window lock that username out with a 429."""
+        self.addCleanup(server.FAILED_LOGINS.clear)
+        form = {"Content-Type": "application/x-www-form-urlencoded"}
+        for _ in range(server.LOGIN_LIMIT):
+            response, _ = self.request("POST", "/login", body="user=ratelimit&password=wrong", headers=form)
+            self.assertEqual(response.status, 401)
+        response, data = self.request("POST", "/login", body="user=ratelimit&password=wrong", headers=form)
+        self.assertEqual(response.status, 429)
+        self.assertGreater(int(response.getheader("Retry-After")), 0)
+        self.assertIn(b"Too many failed attempts", data)
+
+    def test_the_lockout_also_refuses_the_right_password(self):
+        self.addCleanup(server.FAILED_LOGINS.clear)
+        server.FAILED_LOGINS["demo"] = [time.time()] * server.LOGIN_LIMIT
+        response, _ = self.request(
+            "POST",
+            "/login",
+            body="user=demo&password=demo",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        self.assertEqual(response.status, 429)
+
+    def test_the_limit_is_per_username_and_ages_out(self):
+        self.addCleanup(server.FAILED_LOGINS.clear)
+        now = time.time()
+        server.FAILED_LOGINS["ratelimit"] = [now - server.LOGIN_WINDOW_SECONDS - 1] * server.LOGIN_LIMIT
+        self.assertEqual(server.login_retry_after("ratelimit", now), 0)
+        self.assertNotIn("ratelimit", server.FAILED_LOGINS)
+        self.assertEqual(server.login_retry_after("someone-else", now), 0)
+
+    def test_a_correct_login_clears_the_failures(self):
+        self.addCleanup(server.FAILED_LOGINS.clear)
+        server.FAILED_LOGINS["demo"] = [time.time()] * (server.LOGIN_LIMIT - 1)
+        self.login_cookie()
+        self.assertNotIn("demo", server.FAILED_LOGINS)
+
     def test_login_then_hello(self):
         cookie = self.login_cookie()
         response, data = self.request("GET", "/hello", headers={"Cookie": cookie})
